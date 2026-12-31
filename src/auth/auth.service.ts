@@ -10,6 +10,8 @@ import { PrismaService } from '../prisma/prisma.service.js';
 import { LoginDto } from './dto/login.dto.js';
 import { RefreshTokenDto } from './dto/refresh-token.dto.js';
 import { RegisterDto } from './dto/register.dto.js';
+import type { TokenResponse } from './interfaces/token-response.interface.js';
+import type { UserResponse } from './interfaces/user-response.interface.js';
 
 @Injectable()
 export class AuthService {
@@ -18,7 +20,7 @@ export class AuthService {
     private readonly jwt: JwtService,
   ) {}
 
-  async register(dto: RegisterDto) {
+  async register(dto: RegisterDto): Promise<UserResponse> {
     const passwordHash = await bcrypt.hash(dto.password, 12);
 
     try {
@@ -50,7 +52,7 @@ export class AuthService {
 
 
 
-  async login(dto: LoginDto) {
+  async login(dto: LoginDto): Promise<TokenResponse> {
     const email = dto.email.toLowerCase();
     const user = await this.prisma.user.findUnique({
       where: { email },
@@ -74,7 +76,7 @@ export class AuthService {
     return this.createTokenResponse(user);
   }
 
-  async refresh(dto: RefreshTokenDto) {
+  async refresh(dto: RefreshTokenDto): Promise<TokenResponse> {
     try {
       const payload = await this.jwt.verifyAsync<{ sub: string }>(
         dto.refreshToken,
@@ -94,13 +96,9 @@ export class AuthService {
     }
   }
 
-  private async createTokenResponse(user: {
-    id: string;
-    name: string;
-    email: string;
-    createdAt: Date;
-    updatedAt: Date;
-  }) {
+  private async createTokenResponse(
+    user: UserResponse,
+  ): Promise<TokenResponse> {
     const payload = {
       sub: user.id,
       email: user.email,
