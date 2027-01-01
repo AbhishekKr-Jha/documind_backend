@@ -1,10 +1,12 @@
 import {
   ConflictException,
   Injectable,
+  InternalServerErrorException,
   UnauthorizedException,
 } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import * as bcrypt from 'bcrypt';
+import type { ApiResponse } from '../common/interfaces/api-response.interface.js';
 import { Prisma } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { LoginDto } from './dto/login.dto.js';
@@ -12,6 +14,11 @@ import { RefreshTokenDto } from './dto/refresh-token.dto.js';
 import { RegisterDto } from './dto/register.dto.js';
 import type { TokenResponse } from './interfaces/token-response.interface.js';
 import type { UserResponse } from './interfaces/user-response.interface.js';
+import { STATUS_CREATED } from '../common/status_codes/status_codes.js';
+
+type UserWithPassword = UserResponse & {
+  passwordHash: string;
+};
 
 @Injectable()
 export class AuthService {
@@ -20,11 +27,11 @@ export class AuthService {
     private readonly jwt: JwtService,
   ) {}
 
-  async register(dto: RegisterDto): Promise<UserResponse> {
+  async register(dto: RegisterDto): Promise<ApiResponse<UserResponse>> {
     const passwordHash = await bcrypt.hash(dto.password, 12);
 
     try {
-      return await this.prisma.user.create({
+      const user = await this.prisma.user.create({
         data: {
           name: dto.name,
           email: dto.email.toLowerCase(),
@@ -38,6 +45,12 @@ export class AuthService {
           updatedAt: true,
         },
       });
+
+      return {
+        statusCode: STATUS_CREATED,
+        message: 'User registered successfully',
+        data: user,
+      };
     } catch (error) {
       if (
         error instanceof Prisma.PrismaClientKnownRequestError &&
@@ -45,38 +58,46 @@ export class AuthService {
       ) {
         throw new ConflictException('Email is already registered');
       }
-
-      throw error;
+      console.log('[resgister]', error);
+      throw new InternalServerErrorException('Internal server error');
     }
   }
 
-
-
-  async login(dto: LoginDto): Promise<TokenResponse> {
+  async login(dto: LoginDto): Promise<ApiResponse<TokenResponse>> {
     const email = dto.email.toLowerCase();
-    const user = await this.prisma.user.findUnique({
-      where: { email },
-    });
+    let user: UserWithPassword | null;
+
+    try {
+      user = await this.prisma.user.findUnique({
+        where: { email },
+      });
+    } catch (error) {
+      console.log('[login]', error);
+      throw new InternalServerErrorException('Internal server error');
+    }
 
     if (!user) {
       throw new UnauthorizedException('Invalid email or password');
     }
 
-    const passwordMatches = await bcrypt.compare(dto.password, user.passwordHash);
+    const passwordMatches = await bcrypt.compare(
+      dto.password,
+      user.passwordHash,
+    );
 
     if (!passwordMatches) {
       throw new UnauthorizedException('Invalid email or password');
     }
 
-    const payload = {
-      sub: user.id,
-      email: user.email,
+    return {
+      statusCode: 200,
+      message: 'Login successful',
+      data: await this.createTokenResponse(user),
     };
 
-    return this.createTokenResponse(user);
   }
 
-  async refresh(dto: RefreshTokenDto): Promise<TokenResponse> {
+  async refresh(dto: RefreshTokenDto): Promise<ApiResponse<TokenResponse>> {
     try {
       const payload = await this.jwt.verifyAsync<{ sub: string }>(
         dto.refreshToken,
@@ -90,7 +111,11 @@ export class AuthService {
         throw new UnauthorizedException('Invalid refresh token');
       }
 
-      return this.createTokenResponse(user);
+      return {
+        statusCode: 200,
+        message: 'Tokens refreshed successfully',
+        data: await this.createTokenResponse(user),
+      };
     } catch {
       throw new UnauthorizedException('Invalid refresh token');
     }
