@@ -9,14 +9,17 @@ import * as bcrypt from 'bcrypt';
 import type { ApiResponse } from '../../common/interfaces/api-response.interface.js';
 import { Prisma } from '../../generated/prisma/client.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
-import { STATUS_CREATED, STATUS_OK } from '../../common/status_codes/status_codes.js';
+import {
+  STATUS_CREATED,
+  STATUS_OK,
+} from '../../common/status_codes/status_codes.js';
 import { LoginDto } from './dto/login.dto.js';
 import { RefreshTokenDto } from './dto/refresh-token.dto.js';
 import { RegisterDto } from './dto/register.dto.js';
 import type { TokenResponse } from './interfaces/token-response.interface.js';
 import type { UserResponse } from './interfaces/user-response.interface.js';
 
-type UserWithPassword = UserResponse & {
+export type UserWithPassword = UserResponse & {
   passwordHash: string;
 };
 
@@ -65,7 +68,7 @@ export class AuthService {
   }
 
   async login(dto: LoginDto): Promise<ApiResponse<TokenResponse>> {
-    const email = dto.email.toLowerCase();
+    const email = dto.email;
     let user: UserWithPassword | null;
 
     try {
