@@ -1,8 +1,8 @@
-import { Controller, Get, Patch, Req, UseGuards, Body } from '@nestjs/common';
+import { Body, Controller, Get, Patch, Req, UseGuards } from '@nestjs/common';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard.js';
 import type { AuthenticatedRequest } from '../auth/guards/jwt-auth.guard.js';
-import { UsersService } from './users.service.js';
 import { UpdateProfileDto } from './dto/update-profile-dto.js';
+import { UsersService } from './users.service.js';
 
 @Controller('users')
 export class UsersController {

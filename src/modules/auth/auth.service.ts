@@ -6,15 +6,15 @@ import {
 } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import * as bcrypt from 'bcrypt';
-import type { ApiResponse } from '../common/interfaces/api-response.interface.js';
-import { Prisma } from '../generated/prisma/client.js';
-import { PrismaService } from '../prisma/prisma.service.js';
+import type { ApiResponse } from '../../common/interfaces/api-response.interface.js';
+import { Prisma } from '../../generated/prisma/client.js';
+import { PrismaService } from '../../prisma/prisma.service.js';
+import { STATUS_CREATED, STATUS_OK } from '../../common/status_codes/status_codes.js';
 import { LoginDto } from './dto/login.dto.js';
 import { RefreshTokenDto } from './dto/refresh-token.dto.js';
 import { RegisterDto } from './dto/register.dto.js';
 import type { TokenResponse } from './interfaces/token-response.interface.js';
 import type { UserResponse } from './interfaces/user-response.interface.js';
-import { STATUS_CREATED } from '../common/status_codes/status_codes.js';
 
 type UserWithPassword = UserResponse & {
   passwordHash: string;
@@ -58,6 +58,7 @@ export class AuthService {
       ) {
         throw new ConflictException('Email is already registered');
       }
+
       console.log('[resgister]', error);
       throw new InternalServerErrorException('Internal server error');
     }
@@ -90,11 +91,10 @@ export class AuthService {
     }
 
     return {
-      statusCode: 200,
+      statusCode: STATUS_OK,
       message: 'Login successful',
       data: await this.createTokenResponse(user),
     };
-
   }
 
   async refresh(dto: RefreshTokenDto): Promise<ApiResponse<TokenResponse>> {
@@ -112,7 +112,7 @@ export class AuthService {
       }
 
       return {
-        statusCode: 200,
+        statusCode: STATUS_OK,
         message: 'Tokens refreshed successfully',
         data: await this.createTokenResponse(user),
       };
